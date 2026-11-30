@@ -36,6 +36,10 @@ const api = {
   showItemInFolder: (targetPath: string): Promise<boolean> =>
     ipcRenderer.invoke('shell:showItemInFolder', targetPath),
   printWindow: (): Promise<boolean> => ipcRenderer.invoke('app:print'),
+  printPdf: (options: {
+    title?: string;
+    data: Uint8Array;
+  }): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('app:printPdf', options),
   printPages: (options: {
     title?: string;
     pageDataUrls: string[];

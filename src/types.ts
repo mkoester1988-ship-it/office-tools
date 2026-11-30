@@ -25,6 +25,10 @@ export interface ElectronAPI {
   writeClipboardText: (text: string) => Promise<boolean>;
   showItemInFolder: (targetPath: string) => Promise<boolean>;
   printWindow: () => Promise<boolean>;
+  printPdf: (options: {
+    title?: string;
+    data: Uint8Array;
+  }) => Promise<{ ok: boolean; error?: string }>;
   printPages: (options: {
     title?: string;
     pageDataUrls: string[];

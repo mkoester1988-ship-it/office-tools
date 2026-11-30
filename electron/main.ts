@@ -18,6 +18,7 @@ import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { MobileSyncServer } from './syncServer';
 
@@ -819,6 +820,57 @@ ipcMain.handle('app:print', async () => {
   mainWindow.webContents.print({ silent: false, printBackground: true });
   return true;
 });
+
+ipcMain.handle(
+  'app:printPdf',
+  async (_event, options: { title?: string; data: Uint8Array }) => {
+    if (!options?.data || options.data.length === 0) {
+      return { ok: false, error: 'Keine PDF-Daten zum Drucken vorhanden.' };
+    }
+    const tmpPdf = path.join(os.tmpdir(), `pdf-reader-print-${Date.now()}.pdf`);
+    await fs.writeFile(tmpPdf, Buffer.from(options.data));
+
+    const printWin = new BrowserWindow({
+      width: 980,
+      height: 780,
+      show: true,
+      title: `Druckvorschau – ${options.title || 'PDF-Dokument'}`,
+      autoHideMenuBar: true,
+      backgroundColor: '#1e293b',
+      parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        plugins: true,
+      },
+    });
+
+    printWin.on('closed', () => {
+      fs.unlink(tmpPdf).catch(() => {});
+    });
+
+    try {
+      await printWin.loadURL(pathToFileURL(tmpPdf).href);
+      // Wait briefly for Chromium's PDF viewer to mount, then open native Windows Print Dialog
+      setTimeout(() => {
+        if (!printWin.isDestroyed()) {
+          printWin.focus();
+          printWin.webContents.print({ silent: false, printBackground: true }, () => {
+            // Keep preview window open until user closes it (or can reprint with Ctrl+P)
+          });
+        }
+      }, 450);
+      return { ok: true };
+    } catch (err) {
+      if (!printWin.isDestroyed()) printWin.destroy();
+      fs.unlink(tmpPdf).catch(() => {});
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Fehler beim Öffnen der Druckvorschau',
+      };
+    }
+  }
+);
 
 ipcMain.handle(
   'app:printPages',

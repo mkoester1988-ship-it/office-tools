@@ -44,7 +44,6 @@ import {
   readPageFormWidgets,
   readPdfFormFields,
   readPdfOutline,
-  renderPdfBytesToPrintImages,
 } from '../utils/pdfOperations';
 import {
   isElectron,
@@ -717,7 +716,6 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
   const handlePrintPdf = async () => {
     if (isPrinting) return;
     setIsPrinting(true);
-    onToast('Druckansicht wird vorbereitet...');
     try {
       const bytes = await buildPdfFromPages(
         tab.sources,
@@ -727,29 +725,20 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
         signatures,
         textAnnotations
       );
-      const pageDataUrls = await renderPdfBytesToPrintImages(bytes, 2.0);
       if (isElectron()) {
-        const res = await window.electronAPI.printPages({
+        const res = await window.electronAPI.printPdf({
           title: tab.title,
-          pageDataUrls,
+          data: bytes,
         });
-        if (res.ok) {
-          onToast('Druckauftrag gesendet.');
-        } else if (res.error && res.error !== 'cancelled') {
+        if (!res.ok && res.error) {
           onToast(`Druckfehler: ${res.error}`);
         }
       } else {
-        const win = window.open('', '_blank');
-        if (win) {
-          win.document.write(
-            `<!doctype html><html><head><title>${tab.title}</title><style>@page{margin:0}body{margin:0;background:#fff}img{display:block;width:100%;page-break-after:always}</style></head><body>${pageDataUrls.map((u) => `<img src="${u}"/>`).join('')}</body></html>`
-          );
-          win.document.close();
-          win.focus();
-          win.print();
-        } else {
-          window.print();
-        }
+        const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
+          type: 'application/pdf',
+        });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
       }
     } catch (err) {
       onToast(`Drucken fehlgeschlagen: ${err instanceof Error ? err.message : 'Unbekannter Fehler'}`);
