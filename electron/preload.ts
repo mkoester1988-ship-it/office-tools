@@ -36,6 +36,10 @@ const api = {
   showItemInFolder: (targetPath: string): Promise<boolean> =>
     ipcRenderer.invoke('shell:showItemInFolder', targetPath),
   printWindow: (): Promise<boolean> => ipcRenderer.invoke('app:print'),
+  printPages: (options: {
+    title?: string;
+    pageDataUrls: string[];
+  }): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('app:printPages', options),
   getSyncStatus: (): Promise<unknown> => ipcRenderer.invoke('sync:getStatus'),
   getSettings: (): Promise<unknown> => ipcRenderer.invoke('settings:get'),
   updateSettings: (patch: Record<string, unknown>): Promise<unknown> =>

@@ -820,6 +820,110 @@ ipcMain.handle('app:print', async () => {
   return true;
 });
 
+ipcMain.handle(
+  'app:printPages',
+  async (_event, options: { title?: string; pageDataUrls: string[] }) => {
+    if (!options?.pageDataUrls || options.pageDataUrls.length === 0) {
+      return { ok: false, error: 'Keine Seiten zum Drucken vorhanden.' };
+    }
+    const tmpHtml = path.join(os.tmpdir(), `pdf-reader-print-${Date.now()}.html`);
+    const safeTitle = (options.title || 'PDF-Dokument')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const imgsHtml = options.pageDataUrls
+      .map((url) => `<div class="sheet"><img src="${url}" /></div>`)
+      .join('\n');
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${safeTitle}</title>
+  <style>
+    @page { margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: #ffffff; }
+    .sheet {
+      page-break-after: always;
+      break-after: page;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .sheet:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+${imgsHtml}
+</body>
+</html>`;
+
+    await fs.writeFile(tmpHtml, html, 'utf-8');
+    const printWin = new BrowserWindow({
+      show: false,
+      width: 900,
+      height: 1200,
+      backgroundColor: '#ffffff',
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    const cleanup = () => {
+      try {
+        if (!printWin.isDestroyed()) printWin.destroy();
+      } catch {
+        // ignore
+      }
+      fs.unlink(tmpHtml).catch(() => {});
+    };
+
+    try {
+      await printWin.loadFile(tmpHtml);
+      await printWin.webContents.executeJavaScript(
+        `Promise.all(Array.from(document.images).map((img) => img.complete ? Promise.resolve() : new Promise((res) => { img.onload = res; img.onerror = res; })))`
+      );
+      return await new Promise<{ ok: boolean; error?: string }>((resolve) => {
+        printWin.webContents.print(
+          { silent: false, printBackground: true },
+          (success, failureReason) => {
+            cleanup();
+            if (success) {
+              resolve({ ok: true });
+            } else {
+              resolve({
+                ok: false,
+                error: failureReason === 'cancelled' ? 'cancelled' : failureReason || 'Druck fehlgeschlagen',
+              });
+            }
+          }
+        );
+      });
+    } catch (err) {
+      cleanup();
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Fehler beim Drucken',
+      };
+    }
+  }
+);
+
 ipcMain.handle('app:registerDefaultApp', async () => {
   const exePath = process.execPath;
   const exts = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'];

@@ -1,6 +1,6 @@
 # MEMORY aktuell, PDF-Reader (`PDF`)
 
-Stand: 2026-11-23 · Kürzel: `PDF` · Phase: `live` · Sensibilität: 🟢
+Stand: 2026-11-30 · Kürzel: `PDF` · Phase: `live` · Sensibilität: 🟢
 
 ## Entscheidungen & Kalkulation (aus Zwei-Stufen-Interview)
 
@@ -9,9 +9,10 @@ Stand: 2026-11-23 · Kürzel: `PDF` · Phase: `live` · Sensibilität: 🟢
 - **Kosten & Break-Even:** 0 € laufende Kosten (100 % lokal, keine Cloud/API).
 - **Risiken & Leitplanken:** `C:\Program Files\Adobe\Acrobat DC\` wird nur read-only analysiert; keine proprietären Assets oder Icons übernommen.
 
-## Aktueller Stand (v1.8.0, 2026-11-23)
+## Aktueller Stand (v1.8.1, 2026-11-30)
 
-- **App gebaut & verifiziert:** `npm run build`, Android-APK (`versionCode 13`, `versionName "1.8.0"`) + `electron-builder` (`PDF-Reader Studio Setup 1.8.0.exe`) fehlerfrei, GitHub-Repo `mkoester1988-ship-it/office-tools` + GitHub Releases (`v1.2.7` bis `v1.8.0`) live.
+- **App gebaut & verifiziert:** `npm run build`, Android-APK (`versionCode 14`, `versionName "1.8.1"`) + `electron-builder` (`PDF-Reader Studio Setup 1.8.1.exe`) fehlerfrei, GitHub-Repo `mkoester1988-ship-it/office-tools` + GitHub Releases (`v1.2.7` bis `v1.8.1`) live.
+- **Neu in `v1.8.1` (Echtes PDF-Drucken & prominenter Drucken-Button):** Prominenter blauer Button **`🖨️ Drucken`** (auch per `Strg+P`) direkt links vor `Textmarker` in der PDF-Toolbar. Rendert die fertig bearbeitete PDF (inkl. Unterschriften, Textfeldern, Datum-Stempel, Formularfeldern und Textmarker) hochauflösend über `renderPdfBytesToPrintImages` + `app:printPages` in ein dediziertes weißes Druckfenster und öffnet direkt den nativen Windows-Druckdialog.
 - **Neu in `v1.8.0` (Direkt-Speichern & zwei Scroll-Zonen):**
   - **Direkt überschreiben (`Speichern` / `Strg+S`) + `Speichern unter...`:** Geöffnete PDFs lassen sich über `file:writeDirect` direkt am Originalpfad überschreiben oder weiterhin als neue Datei speichern.
   - **Zwei Scroll-Zonen (in Einstellungen umkehrbar):** Standardmäßig schaltet das Mausrad über den Kleinseiten links schnell Blatt-für-Blatt weiter und scrollt direkt auf dem PDF-Blatt sanft/langsam; über `Einstellungen → PDF-Scroll-Verhalten` (`invertScrollZones`) lässt sich das Verhalten sofort ohne Neustart umkehren.

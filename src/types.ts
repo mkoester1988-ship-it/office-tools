@@ -25,6 +25,10 @@ export interface ElectronAPI {
   writeClipboardText: (text: string) => Promise<boolean>;
   showItemInFolder: (targetPath: string) => Promise<boolean>;
   printWindow: () => Promise<boolean>;
+  printPages: (options: {
+    title?: string;
+    pageDataUrls: string[];
+  }) => Promise<{ ok: boolean; error?: string }>;
   getSyncStatus: () => Promise<SyncStatus | null>;
   getSettings: () => Promise<AppSettings>;
   updateSettings: (

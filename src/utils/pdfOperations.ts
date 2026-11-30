@@ -329,6 +329,33 @@ export async function extractPdfPageAsDataUrl(
   return canvas.toDataURL('image/png');
 }
 
+export async function renderPdfBytesToPrintImages(
+  pdfBytes: Uint8Array,
+  scale = 2.0
+): Promise<string[]> {
+  const loadingTask = pdfjsLib.getDocument({ data: pdfBytes.slice() });
+  const doc = await loadingTask.promise;
+  const urls: string[] = [];
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      urls.push(canvas.toDataURL('image/jpeg', 0.95));
+    }
+  } finally {
+    await doc.destroy();
+  }
+  return urls;
+}
+
 export const PART_COLORS = [
   '#3b82f6', // Blue
   '#10b981', // Emerald

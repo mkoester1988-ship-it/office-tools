@@ -44,6 +44,7 @@ import {
   readPageFormWidgets,
   readPdfFormFields,
   readPdfOutline,
+  renderPdfBytesToPrintImages,
 } from '../utils/pdfOperations';
 import {
   isElectron,
@@ -318,6 +319,7 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightColor, setHighlightColor] = useState('#fde047');
   const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [pendingSignature, setPendingSignature] = useState<string | null>(null);
   const [textMode, setTextMode] = useState(false);
   const [textFontSize, setTextFontSize] = useState(13);
@@ -508,6 +510,11 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         handleOverwritePdf();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        handlePrintPdf();
         return;
       }
       if (e.key === 'Escape') {
@@ -704,6 +711,50 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
     const res = await window.electronAPI.savePartsBatch(payload);
     if (!res.canceled) {
       onToast(`${res.savedPaths.length} PDF-Parts erfolgreich im Ordner gespeichert.`);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (isPrinting) return;
+    setIsPrinting(true);
+    onToast('Druckansicht wird vorbereitet...');
+    try {
+      const bytes = await buildPdfFromPages(
+        tab.sources,
+        tab.pages,
+        highlights,
+        formValues,
+        signatures,
+        textAnnotations
+      );
+      const pageDataUrls = await renderPdfBytesToPrintImages(bytes, 2.0);
+      if (isElectron()) {
+        const res = await window.electronAPI.printPages({
+          title: tab.title,
+          pageDataUrls,
+        });
+        if (res.ok) {
+          onToast('Druckauftrag gesendet.');
+        } else if (res.error && res.error !== 'cancelled') {
+          onToast(`Druckfehler: ${res.error}`);
+        }
+      } else {
+        const win = window.open('', '_blank');
+        if (win) {
+          win.document.write(
+            `<!doctype html><html><head><title>${tab.title}</title><style>@page{margin:0}body{margin:0;background:#fff}img{display:block;width:100%;page-break-after:always}</style></head><body>${pageDataUrls.map((u) => `<img src="${u}"/>`).join('')}</body></html>`
+          );
+          win.document.close();
+          win.focus();
+          win.print();
+        } else {
+          window.print();
+        }
+      }
+    } catch (err) {
+      onToast(`Drucken fehlgeschlagen: ${err instanceof Error ? err.message : 'Unbekannter Fehler'}`);
+    } finally {
+      setIsPrinting(false);
     }
   };
 
@@ -1396,6 +1447,14 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
 
         <div className="toolbar-group">
           <button
+            className="btn btn-primary"
+            onClick={handlePrintPdf}
+            disabled={isPrinting}
+            title="PDF inkl. Unterschriften, Textfeldern & Markierungen drucken (Strg+P)"
+          >
+            <Printer size={15} /> {isPrinting ? 'Druckt...' : 'Drucken'}
+          </button>
+          <button
             className={`btn ${highlightMode ? 'active' : ''}`}
             onClick={() => {
               setHighlightMode((m) => !m);
@@ -1603,15 +1662,6 @@ export const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
               title="PDF direkt auf deinen gekoppelten PC speichern"
             >
               Auf PC speichern
-            </button>
-          )}
-          {isElectron() && (
-            <button
-              className="btn"
-              onClick={() => window.electronAPI.printWindow()}
-              title="Drucken"
-            >
-              <Printer size={15} />
             </button>
           )}
         </div>
